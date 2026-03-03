@@ -1,0 +1,7 @@
+openai
+httpx
+Pillow
+duckduckgo-search
+fastapi
+uvicorn
+python-multipart

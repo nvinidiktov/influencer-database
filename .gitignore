@@ -1,0 +1,6 @@
+.env
+Infrastructure Photos/
+__pycache__/
+*.pyc
+desktop.ini
+Thumbs.db
