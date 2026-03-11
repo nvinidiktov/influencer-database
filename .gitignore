@@ -1,5 +1,6 @@
 .env
 Infrastructure Photos/
+output/
 __pycache__/
 *.pyc
 desktop.ini

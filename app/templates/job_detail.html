@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title_extra %} — {{ job.id[:8] }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="/" class="text-sm text-blue-600 hover:underline">&larr; Назад</a>
+</div>
+
+<!-- Status bar -->
+<div class="bg-white rounded-lg shadow p-6 mb-6"
+     {% if job.status not in ('completed', 'failed') %}
+     hx-ext="sse"
+     sse-connect="/api/jobs/{{ job.id }}/stream"
+     sse-swap="progress"
+     hx-target="#progress-data"
+     {% endif %}>
+
+    <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-semibold">
+            Задача {{ job.id[:8] }}
+        </h2>
+        <div class="flex items-center gap-2">
+            {% if job.status == 'completed' %}
+            <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">Готово</span>
+            {% elif job.status == 'failed' %}
+            <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">Ошибка</span>
+            {% else %}
+            <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm font-medium">{{ job.status }}</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div id="progress-data">
+        {% if job.total_establishments > 0 %}
+        <div class="w-full bg-gray-200 rounded-full h-2 mb-2">
+            <div class="bg-blue-600 h-2 rounded-full transition-all"
+                 style="width: {{ (job.completed_establishments / job.total_establishments * 100) if job.total_establishments > 0 else 0 }}%"></div>
+        </div>
+        <p class="text-sm text-gray-500">
+            {{ job.completed_establishments }} / {{ job.total_establishments }} объектов обработано
+        </p>
+        {% else %}
+        <p class="text-sm text-gray-500">Анализируем текст...</p>
+        {% endif %}
+    </div>
+
+    {% if job.error_message %}
+    <p class="text-sm text-red-600 mt-2">{{ job.error_message }}</p>
+    {% endif %}
+
+    <div class="flex gap-3 mt-4">
+        {% if job.zip_path %}
+        <a href="/api/jobs/{{ job.id }}/download"
+           class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+            Скачать ZIP
+        </a>
+        {% endif %}
+        {% if job.status in ('completed', 'failed') %}
+        <form hx-post="/api/jobs/{{ job.id }}/retry" hx-swap="none">
+            <button class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-300 transition">
+                Повторить
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Input text preview -->
+<div class="bg-white rounded-lg shadow p-6 mb-6">
+    <h3 class="text-sm font-semibold text-gray-500 mb-2">Исходный текст</h3>
+    <p class="text-sm text-gray-700 whitespace-pre-line">{{ job.input_text }}</p>
+</div>
+
+<!-- Establishments grid -->
+{% if job.establishments %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    {% for est in job.establishments %}
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <div class="p-4 border-b">
+            <div class="flex items-center gap-2">
+                {% if est.status == 'completed' %}
+                <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                {% elif est.status == 'failed' %}
+                <span class="w-2 h-2 bg-red-500 rounded-full"></span>
+                {% else %}
+                <span class="w-2 h-2 bg-yellow-500 rounded-full spinner"></span>
+                {% endif %}
+                <h3 class="font-semibold text-gray-800">{{ est.name }}</h3>
+            </div>
+            {% if est.category %}
+            <span class="text-xs text-gray-400">{{ est.category }}</span>
+            {% endif %}
+        </div>
+
+        {% if est.images_found > 0 and est.filename %}
+        <div class="p-1">
+            <div class="aspect-[4/3] bg-gray-100 overflow-hidden rounded">
+                <img
+                    src="/output/{{ job.id }}/{{ est.filename }}.jpg"
+                    alt="{{ est.name }}"
+                    class="w-full h-full object-cover"
+                    loading="lazy"
+                />
+            </div>
+        </div>
+        {% elif est.status == 'failed' %}
+        <div class="p-4 text-center text-sm text-gray-400">
+            Фотографии не найдены
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-sm text-gray-400">
+            <div class="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full spinner mx-auto mb-2"></div>
+            Поиск...
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<script>
+    // Auto-reload page when job completes via SSE
+    document.body.addEventListener('sse:done', function() {
+        setTimeout(function() { window.location.reload(); }, 1000);
+    });
+</script>
+{% endblock %}
